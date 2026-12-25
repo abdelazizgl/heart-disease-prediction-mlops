@@ -9,7 +9,6 @@ Google Style docstrings. PEP 8 compliant. Fully type-hinted.
 
 import logging
 import os
-from typing import List
 
 import numpy as np
 import pandas as pd

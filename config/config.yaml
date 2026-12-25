@@ -10,7 +10,7 @@ paths:
   features_data: "data/features/heart_features.csv"
   models_dir: "models/"
   reports_dir: "reports/"
-  mlflow_tracking_uri: "mlruns"
+  mlflow_tracking_uri: "sqlite:///mlflow.db"
 
 data:
   target_column: "target"

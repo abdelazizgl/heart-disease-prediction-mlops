@@ -11,12 +11,12 @@ import logging
 import os
 from typing import List, Optional, Tuple
 
+import joblib
 import numpy as np
 import pandas as pd
 import yaml
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler, MinMaxScaler
-import joblib
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 logging.basicConfig(
     level=logging.INFO,
@@ -111,7 +111,9 @@ def remove_outliers_iqr(
             df = df[(df[col] >= lower) & (df[col] <= upper)]
 
     n_removed = n_before - len(df)
-    logger.info(f"Removed {n_removed} outlier rows using IQR method. Remaining: {len(df)}")
+    logger.info(
+        f"Removed {n_removed} outlier rows using IQR method. Remaining: {len(df)}"
+    )
     return df
 
 
@@ -124,7 +126,17 @@ def cast_types(df: pd.DataFrame) -> pd.DataFrame:
     Returns:
         DataFrame with corrected types.
     """
-    int_columns = ["sex", "cp", "fbs", "restecg", "exang", "slope", "ca", "thal", "target"]
+    int_columns = [
+        "sex",
+        "cp",
+        "fbs",
+        "restecg",
+        "exang",
+        "slope",
+        "ca",
+        "thal",
+        "target",
+    ]
     float_columns = ["age", "trestbps", "chol", "thalach", "oldpeak"]
 
     for col in int_columns:
@@ -164,8 +176,10 @@ def split_data(
         ValueError: If target column is not in DataFrame.
     """
     if target_col not in df.columns:
-        raise ValueError(f"Target column '{target_col}' not found. "
-                         f"Available columns: {list(df.columns)}")
+        raise ValueError(
+            f"Target column '{target_col}' not found. "
+            f"Available columns: {list(df.columns)}"
+        )
 
     X = df.drop(columns=[target_col])
     y = df[target_col]
@@ -178,11 +192,16 @@ def split_data(
 
     strat_val = y_temp if stratify else None
     X_train, X_val, y_train, y_val = train_test_split(
-        X_temp, y_temp, test_size=val_size / (1 - test_size),
-        random_state=random_state, stratify=strat_val
+        X_temp,
+        y_temp,
+        test_size=val_size / (1 - test_size),
+        random_state=random_state,
+        stratify=strat_val,
     )
 
-    logger.info(f"Split sizes — Train: {len(X_train)}, Val: {len(X_val)}, Test: {len(X_test)}")
+    logger.info(
+        f"Split sizes — Train: {len(X_train)}, Val: {len(X_val)}, Test: {len(X_test)}"
+    )
     logger.info(f"Train target balance: {y_train.value_counts().to_dict()}")
     return X_train, X_val, X_test, y_train, y_val, y_test
 
@@ -251,6 +270,8 @@ def run_preprocessing(config_path: str = "config/config.yaml") -> dict:
 
     df = pd.read_csv(raw_path)
     df = remove_duplicates(df)
+    # In the Kaggle file 1 means healthy, so flip it to get 1 = heart disease
+    df["target"] = 1 - df["target"]
     df = handle_missing_values(df)
     df = cast_types(df)
 
@@ -275,7 +296,9 @@ def run_preprocessing(config_path: str = "config/config.yaml") -> dict:
     # Scale
     if prep_cfg["scale_features"]:
         X_train, X_val, X_test = scale_features(
-            X_train, X_val, X_test,
+            X_train,
+            X_val,
+            X_test,
             scaler_type=prep_cfg["scaler"],
             save_path="models/scaler.joblib",
         )
@@ -283,8 +306,12 @@ def run_preprocessing(config_path: str = "config/config.yaml") -> dict:
     logger.info("=== Preprocessing Complete ===")
 
     return {
-        "X_train": X_train, "X_val": X_val, "X_test": X_test,
-        "y_train": y_train, "y_val": y_val, "y_test": y_test,
+        "X_train": X_train,
+        "X_val": X_val,
+        "X_test": X_test,
+        "y_train": y_train,
+        "y_val": y_val,
+        "y_test": y_test,
     }
 
 

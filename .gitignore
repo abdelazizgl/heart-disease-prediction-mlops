@@ -14,3 +14,5 @@ reports/
 .env
 .env.*
 data/raw_backup/
+mlflow.db
+mlartifacts/

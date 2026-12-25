@@ -152,7 +152,9 @@ def train_single_model(
         mlflow.sklearn.log_model(model, artifact_path="model")
 
         run_id = run.info.run_id
-        logger.info(f"{model_name} | Val F1: {metrics['f1_score']} | AUC: {metrics.get('roc_auc', 'N/A')}")
+        logger.info(
+            f"{model_name} | Val F1: {metrics['f1_score']} | AUC: {metrics.get('roc_auc', 'N/A')}"
+        )
 
     return model, metrics, run_id
 
@@ -191,7 +193,9 @@ def register_best_model(
     model_uri = f"runs:/{run_id}/model"
 
     mlflow.register_model(model_uri=model_uri, name=registered_model_name)
-    logger.info(f"Registered '{best_result['model_name']}' as '{registered_model_name}'")
+    logger.info(
+        f"Registered '{best_result['model_name']}' as '{registered_model_name}'"
+    )
 
 
 def save_best_model(model: Any, save_dir: str = "models/") -> str:
@@ -236,11 +240,21 @@ def run_training(config_path: str = "config/config.yaml") -> Dict[str, Any]:
     y = df[target]
 
     X_train, X_val, y_train, y_val = train_test_split(
-        X, y,
+        X,
+        y,
         test_size=data_cfg["test_size"],
         random_state=data_cfg["random_state"],
         stratify=y,
     )
+
+    # The API loads this scaler, so it has to match the features used here
+    scaler = StandardScaler()
+    X_train = pd.DataFrame(
+        scaler.fit_transform(X_train), columns=X.columns, index=X_train.index
+    )
+    X_val = pd.DataFrame(scaler.transform(X_val), columns=X.columns, index=X_val.index)
+    os.makedirs("models", exist_ok=True)
+    joblib.dump(scaler, "models/scaler.joblib")
 
     results = []
     for model_cfg in models_cfg:
@@ -253,12 +267,14 @@ def run_training(config_path: str = "config/config.yaml") -> Dict[str, Any]:
             y_val=y_val,
             experiment_name=mlflow_cfg["experiment_name"],
         )
-        results.append({
-            "model_name": model_cfg["name"],
-            "model": model,
-            "metrics": metrics,
-            "run_id": run_id,
-        })
+        results.append(
+            {
+                "model_name": model_cfg["name"],
+                "model": model,
+                "metrics": metrics,
+                "run_id": run_id,
+            }
+        )
 
     best = select_best_model(results, metric=mlflow_cfg["metric_to_optimize"])
     save_best_model(best["model"])
@@ -266,7 +282,9 @@ def run_training(config_path: str = "config/config.yaml") -> Dict[str, Any]:
 
     # Print comparison table
     print("\n" + "=" * 65)
-    print(f"{'Model':<22} {'Accuracy':>9} {'Precision':>10} {'Recall':>8} {'F1':>8} {'AUC':>8}")
+    print(
+        f"{'Model':<22} {'Accuracy':>9} {'Precision':>10} {'Recall':>8} {'F1':>8} {'AUC':>8}"
+    )
     print("=" * 65)
     for r in results:
         m = r["metrics"]

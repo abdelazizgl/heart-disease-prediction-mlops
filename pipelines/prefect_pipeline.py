@@ -1,6 +1,6 @@
 """
 MLOps Pipeline with Prefect (replaces Apache Airflow).
-Orchestrates: Ingestion → Preprocessing → Feature Engineering → Training → Evaluation.
+Orchestrates: Ingestion -> Preprocessing -> Feature Engineering -> Training -> Evaluation.
 
 Run with:
     pip install prefect
@@ -8,27 +8,29 @@ Run with:
     python pipelines/prefect_pipeline.py   (in another terminal)
 """
 
-import logging
 from pathlib import Path
 
-import pandas as pd
-import numpy as np
-import yaml
 import joblib
 import mlflow
 import mlflow.sklearn
-from prefect import flow, task, get_run_logger
+import numpy as np
+import pandas as pd
+from prefect import flow, get_run_logger, task
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
 
-# ─────────────────────────────────────────
 # TASK 1: Ingest Data
-# ─────────────────────────────────────────
 @task(name="Ingest Raw Data", retries=2, retry_delay_seconds=5)
 def ingest_data(raw_path: str = "data/raw/heart.csv") -> pd.DataFrame:
     """Load and validate raw heart disease CSV data."""
@@ -45,9 +47,22 @@ def ingest_data(raw_path: str = "data/raw/heart.csv") -> pd.DataFrame:
     logger.info(f"Loaded {len(df)} rows, {len(df.columns)} columns from '{raw_path}'")
 
     # Schema validation
-    required_cols = {"age", "sex", "cp", "trestbps", "chol", "fbs",
-                     "restecg", "thalach", "exang", "oldpeak",
-                     "slope", "ca", "thal", "target"}
+    required_cols = {
+        "age",
+        "sex",
+        "cp",
+        "trestbps",
+        "chol",
+        "fbs",
+        "restecg",
+        "thalach",
+        "exang",
+        "oldpeak",
+        "slope",
+        "ca",
+        "thal",
+        "target",
+    }
     missing = required_cols - set(df.columns)
     if missing:
         raise ValueError(f"Missing columns: {missing}")
@@ -59,9 +74,7 @@ def ingest_data(raw_path: str = "data/raw/heart.csv") -> pd.DataFrame:
     return df
 
 
-# ─────────────────────────────────────────
 # TASK 2: Preprocess Data
-# ─────────────────────────────────────────
 @task(name="Preprocess & Clean Data")
 def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
     """Remove duplicates, handle missing values, remove outliers."""
@@ -69,8 +82,11 @@ def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
 
     # Remove duplicates
     before = len(df)
-    df = df.drop_duplicates()
+    df = df.drop_duplicates().copy()
     logger.info(f"Removed {before - len(df)} duplicates")
+
+    # In the Kaggle file 1 means healthy, so flip it to get 1 = heart disease
+    df["target"] = 1 - df["target"]
 
     # Handle missing values
     for col in df.select_dtypes(include=np.number).columns:
@@ -94,9 +110,7 @@ def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-# ─────────────────────────────────────────
 # TASK 3: Feature Engineering
-# ─────────────────────────────────────────
 @task(name="Feature Engineering")
 def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     """Create domain-informed features for heart disease prediction."""
@@ -134,15 +148,13 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-# ─────────────────────────────────────────
 # TASK 4: Train & Track Models
-# ─────────────────────────────────────────
 @task(name="Train Models with MLflow", timeout_seconds=300)
 def train_models(df: pd.DataFrame) -> dict:
     """Train 4 classifiers, track all experiments in MLflow, register best model."""
     logger = get_run_logger()
 
-    mlflow.set_tracking_uri("mlruns")
+    mlflow.set_tracking_uri("sqlite:///mlflow.db")
     mlflow.set_experiment("heart_disease_classification")
 
     X = df.drop(columns=["target"])
@@ -162,11 +174,19 @@ def train_models(df: pd.DataFrame) -> dict:
 
     models_to_train = {
         "LogisticRegression": LogisticRegression(C=1.0, max_iter=1000, random_state=42),
-        "RandomForest": RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42),
-        "XGBoost": XGBClassifier(n_estimators=200, max_depth=6, learning_rate=0.05,
-                                  random_state=42, eval_metric="logloss"),
-        "GradientBoosting": GradientBoostingClassifier(n_estimators=150, max_depth=5,
-                                                        learning_rate=0.1, random_state=42),
+        "RandomForest": RandomForestClassifier(
+            n_estimators=100, max_depth=10, random_state=42
+        ),
+        "XGBoost": XGBClassifier(
+            n_estimators=200,
+            max_depth=6,
+            learning_rate=0.05,
+            random_state=42,
+            eval_metric="logloss",
+        ),
+        "GradientBoosting": GradientBoostingClassifier(
+            n_estimators=150, max_depth=5, learning_rate=0.1, random_state=42
+        ),
     }
 
     results = []
@@ -175,14 +195,20 @@ def train_models(df: pd.DataFrame) -> dict:
         with mlflow.start_run(run_name=name):
             model.fit(X_train_s, y_train)
             y_pred = model.predict(X_val_s)
-            y_prob = model.predict_proba(X_val_s)[:, 1] if hasattr(model, "predict_proba") else None
+            y_prob = (
+                model.predict_proba(X_val_s)[:, 1]
+                if hasattr(model, "predict_proba")
+                else None
+            )
 
             metrics = {
                 "accuracy": round(accuracy_score(y_val, y_pred), 4),
                 "precision": round(precision_score(y_val, y_pred, zero_division=0), 4),
                 "recall": round(recall_score(y_val, y_pred, zero_division=0), 4),
                 "f1_score": round(f1_score(y_val, y_pred, zero_division=0), 4),
-                "roc_auc": round(roc_auc_score(y_val, y_prob), 4) if y_prob is not None else 0,
+                "roc_auc": (
+                    round(roc_auc_score(y_val, y_prob), 4) if y_prob is not None else 0
+                ),
             }
 
             mlflow.log_params({"model": name})
@@ -199,20 +225,26 @@ def train_models(df: pd.DataFrame) -> dict:
 
     # Print comparison table
     print("\n" + "=" * 70)
-    print(f"{'Model':<22} {'Accuracy':>9} {'Precision':>10} {'Recall':>8} {'F1':>8} {'AUC':>8}")
+    print(
+        f"{'Model':<22} {'Accuracy':>9} {'Precision':>10} {'Recall':>8} {'F1':>8} {'AUC':>8}"
+    )
     print("=" * 70)
     for r in results:
         m = r["metrics"]
-        print(f"{r['name']:<22} {m['accuracy']:>9.4f} {m['precision']:>10.4f} "
-              f"{m['recall']:>8.4f} {m['f1_score']:>8.4f} {m['roc_auc']:>8.4f}")
+        print(
+            f"{r['name']:<22} {m['accuracy']:>9.4f} {m['precision']:>10.4f} "
+            f"{m['recall']:>8.4f} {m['f1_score']:>8.4f} {m['roc_auc']:>8.4f}"
+        )
     print("=" * 70)
 
-    return {"best_model": best["name"], "metrics": best["metrics"], "all_results": results}
+    return {
+        "best_model": best["name"],
+        "metrics": best["metrics"],
+        "all_results": results,
+    }
 
 
-# ─────────────────────────────────────────
 # TASK 5: Evaluate & Validate
-# ─────────────────────────────────────────
 @task(name="Evaluate Best Model")
 def evaluate_model(training_result: dict) -> bool:
     """Validate that best model meets minimum performance thresholds."""
@@ -224,7 +256,7 @@ def evaluate_model(training_result: dict) -> bool:
     passed = True
     for metric, threshold in thresholds.items():
         value = metrics.get(metric, 0)
-        status = "✅ PASS" if value >= threshold else "❌ FAIL"
+        status = "PASS" if value >= threshold else "FAIL"
         logger.info(f"{status} | {metric}: {value:.4f} (threshold: {threshold})")
         if value < threshold:
             passed = False
@@ -237,12 +269,10 @@ def evaluate_model(training_result: dict) -> bool:
     return passed
 
 
-# ─────────────────────────────────────────
 # MAIN FLOW
-# ─────────────────────────────────────────
 @flow(
     name="Heart Disease MLOps Pipeline",
-    description="End-to-end MLOps: Ingest → Preprocess → Features → Train → Evaluate",
+    description="End-to-end MLOps: Ingest -> Preprocess -> Features -> Train -> Evaluate",
 )
 def heart_disease_pipeline(raw_data_path: str = "data/raw/heart.csv") -> dict:
     """Full MLOps pipeline for heart disease classification.
@@ -269,7 +299,7 @@ def heart_disease_pipeline(raw_data_path: str = "data/raw/heart.csv") -> dict:
 
 if __name__ == "__main__":
     result = heart_disease_pipeline()
-    print(f"\n🎉 Pipeline Complete!")
+    print("\nPipeline Complete!")
     print(f"Status     : {result['status']}")
     print(f"Best Model : {result['best_model']}")
     print(f"F1 Score   : {result['metrics']['f1_score']}")

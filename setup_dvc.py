@@ -16,15 +16,15 @@ import sys
 
 def run_cmd(cmd: str, description: str) -> bool:
     """Run a shell command and print result."""
-    print(f"\n📌 {description}")
+    print(f"\n{description}")
     print(f"   $ {cmd}")
     result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
     if result.returncode == 0:
-        print(f"   ✅ Success")
+        print(f"   Success")
         if result.stdout.strip():
             print(f"   {result.stdout.strip()}")
     else:
-        print(f"   ❌ Error: {result.stderr.strip()}")
+        print(f"   Error: {result.stderr.strip()}")
     return result.returncode == 0
 
 
@@ -35,7 +35,7 @@ def main():
 
     # Check data exists
     if not os.path.exists("data/raw/heart.csv"):
-        print("\n❌ ERROR: data/raw/heart.csv not found!")
+        print("\nERROR: data/raw/heart.csv not found!")
         print("   Please download from Kaggle first.")
         sys.exit(1)
 
@@ -57,15 +57,21 @@ def main():
     if os.path.exists("data/processed/heart_cleaned.csv"):
         run_cmd("dvc add data/processed/heart_cleaned.csv", "Track processed data")
         run_cmd("git add data/processed/", "Stage processed data DVC files")
-        run_cmd('git commit -m "data: track processed data with DVC"', "Commit processed data")
+        run_cmd(
+            'git commit -m "data: track processed data with DVC"',
+            "Commit processed data",
+        )
 
     if os.path.exists("data/features/heart_features.csv"):
         run_cmd("dvc add data/features/heart_features.csv", "Track feature data")
         run_cmd("git add data/features/", "Stage feature data DVC files")
-        run_cmd('git commit -m "data: track engineered features with DVC"', "Commit features")
+        run_cmd(
+            'git commit -m "data: track engineered features with DVC"',
+            "Commit features",
+        )
 
     print("\n" + "=" * 60)
-    print("✅ DVC Setup Complete!")
+    print("DVC Setup Complete!")
     print("\nUseful DVC commands:")
     print("  dvc status          — check if data has changed")
     print("  dvc repro           — reproduce the pipeline")

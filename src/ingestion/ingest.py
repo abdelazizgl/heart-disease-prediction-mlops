@@ -9,8 +9,6 @@ Google Style docstrings throughout.
 
 import logging
 import os
-import shutil
-from pathlib import Path
 from typing import Optional
 
 import pandas as pd
@@ -63,7 +61,9 @@ def load_raw_data(filepath: str) -> pd.DataFrame:
     if df.empty:
         raise ValueError(f"Loaded DataFrame from '{filepath}' is empty.")
 
-    logger.info(f"Loaded {len(df)} rows and {len(df.columns)} columns from '{filepath}'")
+    logger.info(
+        f"Loaded {len(df)} rows and {len(df.columns)} columns from '{filepath}'"
+    )
     return df
 
 
@@ -80,9 +80,20 @@ def validate_schema(df: pd.DataFrame) -> bool:
         ValueError: If required columns are missing.
     """
     expected_columns = {
-        "age", "sex", "cp", "trestbps", "chol", "fbs",
-        "restecg", "thalach", "exang", "oldpeak",
-        "slope", "ca", "thal", "target",
+        "age",
+        "sex",
+        "cp",
+        "trestbps",
+        "chol",
+        "fbs",
+        "restecg",
+        "thalach",
+        "exang",
+        "oldpeak",
+        "slope",
+        "ca",
+        "thal",
+        "target",
     }
     actual_columns = set(df.columns)
     missing = expected_columns - actual_columns

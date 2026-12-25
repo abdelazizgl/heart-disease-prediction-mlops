@@ -1,5 +1,5 @@
-# ── Stage 1: Base image ──────────────────────────────────────────────────────
-FROM python:3.10-slim
+# Base image
+FROM python:3.11-slim
 
 # Set working directory
 WORKDIR /app
@@ -15,11 +15,11 @@ RUN apt-get update && apt-get install -y \
     g++ \
     && rm -rf /var/lib/apt/lists/*
 
-# ── Stage 2: Install Python dependencies ─────────────────────────────────────
+# Install Python dependencies
 COPY requirements-api.txt .
 RUN pip install --no-cache-dir -r requirements-api.txt
 
-# ── Stage 3: Copy application code ───────────────────────────────────────────
+# Copy application code
 COPY src/serving/api.py src/serving/api.py
 COPY src/features/feature_engineering.py src/features/feature_engineering.py
 COPY models/ models/
@@ -28,7 +28,7 @@ COPY config/ config/
 # Create necessary directories
 RUN mkdir -p data/raw data/processed data/features reports
 
-# ── Stage 4: Expose port and run ──────────────────────────────────────────────
+# Expose port and run
 EXPOSE 8000
 
 # Health check
