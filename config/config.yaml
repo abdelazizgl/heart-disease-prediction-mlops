@@ -1,0 +1,91 @@
+# config/config.yaml
+project:
+  name: "heart-disease-mlops"
+  version: "1.0.0"
+  description: "Heart Disease Binary Classification with MLOps"
+
+paths:
+  raw_data: "data/raw/heart.csv"
+  processed_data: "data/processed/heart_cleaned.csv"
+  features_data: "data/features/heart_features.csv"
+  models_dir: "models/"
+  reports_dir: "reports/"
+  mlflow_tracking_uri: "mlruns"
+
+data:
+  target_column: "target"
+  test_size: 0.2
+  val_size: 0.1
+  random_state: 42
+  stratify: true
+
+preprocessing:
+  scale_features: true
+  scaler: "StandardScaler"  # StandardScaler | MinMaxScaler
+  handle_outliers: true
+  outlier_method: "iqr"   # iqr | zscore
+
+features:
+  numeric_features:
+    - age
+    - trestbps
+    - chol
+    - thalach
+    - oldpeak
+  categorical_features:
+    - sex
+    - cp
+    - fbs
+    - restecg
+    - exang
+    - slope
+    - ca
+    - thal
+  engineered_features:
+    - age_risk_group      # binned age
+    - chol_bp_ratio       # cholesterol / blood pressure
+    - heart_risk_score    # composite risk score
+
+models:
+  experiments:
+    - name: "LogisticRegression"
+      params:
+        C: 1.0
+        max_iter: 1000
+        random_state: 42
+    - name: "RandomForest"
+      params:
+        n_estimators: 100
+        max_depth: 10
+        min_samples_split: 5
+        random_state: 42
+    - name: "XGBoost"
+      params:
+        n_estimators: 200
+        max_depth: 6
+        learning_rate: 0.05
+        subsample: 0.8
+        random_state: 42
+    - name: "GradientBoosting"
+      params:
+        n_estimators: 150
+        max_depth: 5
+        learning_rate: 0.1
+        random_state: 42
+
+mlflow:
+  experiment_name: "heart_disease_classification"
+  registered_model_name: "HeartDiseaseModel"
+  metric_to_optimize: "f1_score"
+
+serving:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 4
+
+monitoring:
+  prometheus_port: 8001
+  drift_threshold: 0.1
+  performance_threshold:
+    f1_score: 0.75
+    accuracy: 0.80
