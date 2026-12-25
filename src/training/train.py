@@ -149,7 +149,9 @@ def train_single_model(
         mlflow.log_params(params)
         mlflow.log_params({"model_name": model_name})
         mlflow.log_metrics(metrics)
-        mlflow.sklearn.log_model(model, name="model", serialization_format="cloudpickle")
+        mlflow.sklearn.log_model(
+            model, name="model", serialization_format="cloudpickle"
+        )
 
         run_id = run.info.run_id
         logger.info(
