@@ -213,7 +213,7 @@ def train_models(df: pd.DataFrame) -> dict:
 
             mlflow.log_params({"model": name})
             mlflow.log_metrics(metrics)
-            mlflow.sklearn.log_model(model, artifact_path="model")
+            mlflow.sklearn.log_model(model, name="model", serialization_format="cloudpickle")
 
             results.append({"name": name, "model": model, "metrics": metrics})
             logger.info(f"{name}: F1={metrics['f1_score']} | AUC={metrics['roc_auc']}")

@@ -9,8 +9,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -24,17 +24,22 @@ jobs:
     runs-on: ubuntu-latest
     needs: test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
       - run: pip install -r requirements.txt
       - name: Train the models
         run: python pipelines/prefect_pipeline.py
+      - name: Drift report
+        run: python src/monitoring/drift_report.py
       - run: docker build -f docker/Dockerfile -t heart-api .
       - name: Check the API answers
         run: |
           docker run -d -p 8000:8000 heart-api
           sleep 15
           curl -f http://localhost:8000/health
+          curl -f -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"age":63,"sex":1,"cp":0,"trestbps":145,"chol":260,"fbs":0,"restecg":0,"thalach":120,"exang":1,"oldpeak":2.6,"slope":1,"ca":2,"thal":3}'
